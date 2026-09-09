@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env.local
+tsconfig.tsbuildinfo
+.opencode/
+.playwright-mcp/
+openspec/
+
+.vercel
+.env*

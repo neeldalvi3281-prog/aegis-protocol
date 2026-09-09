@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background: #0b0f14;
+  color: #dbe4f0;
+}
+
+.leaflet-container {
+  background: #0b0f14;
+  font-family: inherit;
+}
