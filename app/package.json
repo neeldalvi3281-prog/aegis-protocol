@@ -1,0 +1,10 @@
+{
+  "name": "aegis-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "echo 'Android only project'",
+    "build": "echo 'Android only project'",
+    "lint": "echo 'Android only project'"
+  }
+}

@@ -1,0 +1,57 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Local config
+local.properties
+
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Debug logs
+*.log
+*.hprof
+
+# Android build outputs (extended)
+captures/
+.externalNativeBuild/
+.cxx/
+app/release/
+app/debug/
+*.so
+*.pro
+*.eml
+
+# Keystores & secrets
+*.jks
+*.keystore
+google-services.json
+secrets.properties
+.env
+.env.*
+!.env.example
+
+# Supabase local dev
+supabase/.branches/
+supabase/.temp/
+
+# Kotlin / coverage
+.kotlin/
+/coverage/
+*.ec
