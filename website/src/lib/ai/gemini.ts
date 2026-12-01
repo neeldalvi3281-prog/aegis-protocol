@@ -3,15 +3,8 @@ import { config } from "@/lib/config";
 const GEMINI_URL = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-/** Per-model cap. Two models stay inside the routes' 60s maxDuration. */
-const ATTEMPT_TIMEOUT_MS = 20000;
-
-/**
- * Statuses where the next model can plausibly answer: quota, capacity, deprecation, upstream 5xx.
- * 403 is included because Google scopes some denials per model — a blocked model must not
- * take the whole request down while the fallback is healthy.
- */
-const RETRYABLE = new Set([403, 404, 429, 500, 502, 503, 504]);
+/** Per-model cap. Three models at 15s stay inside the routes' 60s maxDuration. */
+const ATTEMPT_TIMEOUT_MS = 15000;
 
 function geminiKey(): string {
   const k = process.env.GEMINI_API_KEY?.replace(/^"|"$/g, "").trim();
@@ -62,12 +55,14 @@ export async function geminiText(prompt: string, maxTokens = 2048, jsonMode = fa
       });
       if (!res.ok) {
         const detail = reason(await res.text().catch(() => ""));
-        // 400/401/403 are key/permission problems — another model will not fix those.
-        if (res.status === 400 || res.status === 401 || res.status === 403) {
+        // 400/401 mean the key itself is wrong — another model cannot fix that.
+        // 403 is deliberately NOT fatal: Google scopes some denials per model.
+        if (res.status === 400 || res.status === 401) {
           fatal = `AI configuration error (${res.status}${detail ? `: ${detail}` : ""})`;
           break;
         }
         failures.push(`${model} ${res.status}${detail ? ` (${detail})` : ""}`);
+        // Non-retryable statuses still move on: every model is an independent attempt.
         continue;
       }
       const json = await res.json();
