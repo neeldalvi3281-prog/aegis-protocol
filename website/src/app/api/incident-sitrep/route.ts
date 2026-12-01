@@ -4,6 +4,8 @@ import { config } from "@/lib/config";
 import { geminiText, isGeminiConfigured } from "@/lib/ai/gemini";
 
 export const dynamic = "force-dynamic";
+// Model fallback can take two attempts; default Vercel cap would cut the second one.
+export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CACHE = new Map<string, { at: number; sig: string; body: unknown }>();
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
     }
     const prompt = [
       "You are an emergency-operations assistant. Summarize ONLY the evidence below.",
-      "Write exactly THREE declarative sentences, no bullets, no preamble:",
+      "Write exactly TWO declarative sentences, no bullets, no preamble:",
       "1. Physical situation: hazard / structural-environmental damage, confirmed or suspected.",
       "2. Casualty situation: trapped persons / critical hazards actually supported by messages.",
       `Incident: ${(inc as { title: string }).title} [${(inc as { incident_type: string }).incident_type}]. Counts: ${(inc as { critical_count: number }).critical_count} critical, ${(inc as { moderate_count: number }).moderate_count} moderate, ${(inc as { low_count: number }).low_count} low.`,

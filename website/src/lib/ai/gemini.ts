@@ -1,7 +1,13 @@
 import { config } from "@/lib/config";
 
-const GEMINI_URL = (model: string, key: string) =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+const GEMINI_URL = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+/** Per-model cap. Two models stay inside the routes' 60s maxDuration. */
+const ATTEMPT_TIMEOUT_MS = 20000;
+
+/** Statuses where the next model can plausibly answer: quota, capacity, deprecation, upstream 5xx. */
+const RETRYABLE = new Set([404, 429, 500, 502, 503, 504]);
 
 function geminiKey(): string {
   const k = process.env.GEMINI_API_KEY?.replace(/^"|"$/g, "").trim();
@@ -9,38 +15,77 @@ function geminiKey(): string {
   return k;
 }
 
-/** Minimal server-only Gemini call. No SDK dep — one fetch beats a client lib for 2 endpoints. */
+/** Google returns {error:{status,message}} — keep the reason, drop the JSON noise. */
+function reason(body: string): string {
+  try {
+    const e = JSON.parse(body)?.error;
+    return String(e?.message ?? e?.status ?? "").slice(0, 120) || body.slice(0, 120);
+  } catch {
+    return body.slice(0, 120);
+  }
+}
+
+/**
+ * Minimal server-only Gemini call. No SDK dep — one fetch beats a client lib for 2 endpoints.
+ * Walks `config.geminiModels` in order: a dead/deprecated/throttled model falls through to the
+ * next instead of failing the whole request (3.x Flash has returned 429/503 "high demand").
+ */
 export async function geminiText(prompt: string, maxTokens = 2048, jsonMode = false): Promise<string> {
   const key = geminiKey();
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 25000);
-  try {
-    const res = await fetch(GEMINI_URL(config.geminiModel, key), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        // ponytail: thinking eats output budget on 3.x models; JSON mime also kills preamble
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: maxTokens,
-          ...(jsonMode ? { responseMimeType: "application/json" } : {}),
-        },
-      }),
-      signal: ctl.signal,
-    });
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error("AI configuration error");
-    if (res.status === 429) throw new Error("AI rate limit reached");
-    if (!res.ok) throw new Error("AI service error");
-    const json = await res.json();
-    const text: string | undefined = json?.candidates?.[0]?.content?.parts
-      ?.map((p: { text?: string }) => p.text ?? "")
-      .join("");
-    if (!text?.trim()) throw new Error("AI returned no content");
-    return text.trim();
-  } finally {
-    clearTimeout(t);
+  const failures: string[] = [];
+  let fatal: string | null = null;
+
+  for (const model of config.geminiModels) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ATTEMPT_TIMEOUT_MS);
+    try {
+      const res = await fetch(GEMINI_URL(model), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          // ponytail: thinking eats output budget and blew past the old 25s cap on 3.x models
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: maxTokens,
+            thinkingConfig: { thinkingBudget: 0 },
+            ...(jsonMode ? { responseMimeType: "application/json" } : {}),
+          },
+        }),
+        signal: ctl.signal,
+      });
+      if (!res.ok) {
+        const detail = reason(await res.text().catch(() => ""));
+        // 400/401/403 are key/permission problems — another model will not fix those.
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          fatal = `AI configuration error (${res.status}${detail ? `: ${detail}` : ""})`;
+          break;
+        }
+        failures.push(`${model} ${res.status}${detail ? ` (${detail})` : ""}`);
+        continue;
+      }
+      const json = await res.json();
+      const text: string | undefined = json?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text ?? "")
+        .join("");
+      if (!text?.trim()) {
+        failures.push(`${model} returned no content`);
+        continue;
+      }
+      return text.trim();
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") {
+        failures.push(`${model} timed out after ${ATTEMPT_TIMEOUT_MS / 1000}s`);
+        continue;
+      }
+      failures.push(`${model} ${e instanceof Error ? e.message : "request failed"}`);
+    } finally {
+      clearTimeout(t);
+    }
   }
+
+  if (fatal) throw new Error(fatal);
+  throw new Error(`AI service error — ${failures.join("; ") || "no model configured"}`);
 }
 
 /** Extract first {...} block so preamble text around JSON doesn't break validation. */

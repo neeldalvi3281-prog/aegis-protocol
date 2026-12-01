@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { extractJson, geminiText, isGeminiConfigured } from "@/lib/ai/gemini";
 
 export const dynamic = "force-dynamic";
+// Model fallback can take two attempts; default Vercel cap would cut the second one.
+export const maxDuration = 60;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
