@@ -6,8 +6,12 @@ const GEMINI_URL = (model: string) =>
 /** Per-model cap. Two models stay inside the routes' 60s maxDuration. */
 const ATTEMPT_TIMEOUT_MS = 20000;
 
-/** Statuses where the next model can plausibly answer: quota, capacity, deprecation, upstream 5xx. */
-const RETRYABLE = new Set([404, 429, 500, 502, 503, 504]);
+/**
+ * Statuses where the next model can plausibly answer: quota, capacity, deprecation, upstream 5xx.
+ * 403 is included because Google scopes some denials per model — a blocked model must not
+ * take the whole request down while the fallback is healthy.
+ */
+const RETRYABLE = new Set([403, 404, 429, 500, 502, 503, 504]);
 
 function geminiKey(): string {
   const k = process.env.GEMINI_API_KEY?.replace(/^"|"$/g, "").trim();
@@ -15,13 +19,15 @@ function geminiKey(): string {
   return k;
 }
 
-/** Google returns {error:{status,message}} — keep the reason, drop the JSON noise. */
+/** Google returns {error:{status,message,details[]}} — keep status + reason, drop the JSON noise. */
 function reason(body: string): string {
   try {
     const e = JSON.parse(body)?.error;
-    return String(e?.message ?? e?.status ?? "").slice(0, 120) || body.slice(0, 120);
+    const detail = e?.details?.[0];
+    const bits = [e?.status, detail?.reason, e?.message].filter(Boolean).map(String);
+    return bits.join(" / ").slice(0, 160) || body.slice(0, 160);
   } catch {
-    return body.slice(0, 120);
+    return body.slice(0, 160);
   }
 }
 
