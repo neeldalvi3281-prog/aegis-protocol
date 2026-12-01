@@ -18,9 +18,8 @@ export const config = {
   clusterWindowMin: 15,
   sitrepMessages: 15,
   sitrepCacheMs: 60000,
-  // Ordered fallback: newest first, proven last. On a free key the newest models are the
-  // most throttled (3.5 = 429 quota, 3.6/3.8 = 503 high demand, 4-argon/carbon/neon = 429),
-  // so 4-hydrogen leads and 2.5-flash is the guaranteed net.
-  geminiModels: ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-2.5-flash"],
+  // Ordered fallback: newest first, proven last. 3.5/3.6/3.8 Flash answer 503 "high demand"
+  // for this key and 2.5 is closed to new users, so 4-hydrogen leads and 3.1-flash-lite is the net.
+  geminiModels: ["gemini-4-hydrogen", "gemini-3.1-flash-lite"],
   allocWeights: { capability: 50, capacity: 30, transit: 20 },
 } as const;
