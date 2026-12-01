@@ -1,8 +1,10 @@
 export const config = {
   // ponytail: plain constants; no config framework for values that rarely change
   h3Resolution: 8,
-  mapCenter: { lat: 23.026, lng: 72.581 } as { lat: number; lng: number }, // Shahpur, Ahmedabad
-  mapZoom: 14,
+  // SSIT (Shree Swaminarayan Institute of Technology), Bhat, Koteshwar, Gandhinagar
+  mapCenter: { lat: 23.11517, lng: 72.63004 } as { lat: number; lng: number },
+  // 13 (not 14) so the active SOS 6.3 km south-east in Vastral stays on screen at first load
+  mapZoom: 13,
   freshness: { liveSec: 120, recentSec: 900 },
   sosLimit: 1500,
   victimLimit: 500,
